@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dipumon</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --mute:#94a3b8; --ok:#059669; --bad:#f43f5e; --line:#475569; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 40px; text-align:center; }
+  h1 { font-size:2rem; margin:0; letter-spacing:.02em; }
+  .sub { color:var(--mute); font-size:.95rem; margin-bottom:4px; }
+  .score { color:var(--mute); font-size:.9rem; margin-bottom:14px; }
+
+  .visor { position:relative; overflow:hidden; border:2px solid var(--bad); border-radius:8px; aspect-ratio:1;
+           background:radial-gradient(circle at 50% 40%, #fde68a, #f59e0b); }
+  .visor.fin { border-color:var(--ok); }
+  .visor img { width:100%; height:100%; object-fit:cover; display:block; }
+  .visor img.borrosa { transform:scale(1.15); } /* tapa los bordes difuminados */
+  .pistas { position:absolute; top:8px; left:8px; display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left; }
+  .pistas span { background:#000a; padding:3px 8px; border-radius:6px; font-size:.85rem; font-weight:600; }
+
+  .pasos { display:flex; justify-content:center; align-items:center; gap:8px; margin:14px 0 6px; }
+  .paso { width:34px; height:34px; border:0; border-radius:6px; background:#ffffff14; color:var(--mute); font-size:1.05rem; cursor:default; }
+  .paso.vivo { color:var(--ink); cursor:pointer; }
+  .paso.actual { font-weight:800; color:#fff; background:#ffffff30; }
+  .skip { background:var(--ok); color:#fff; border:0; border-radius:6px; padding:6px 12px; font-size:1rem; cursor:pointer; }
+  .estado { font-size:.85rem; margin-bottom:12px; }
+
+  .combo { position:relative; text-align:left; }
+  input { width:100%; padding:10px 12px; font-size:1rem; border:0; border-radius:6px; background:#fff; color:#111; }
+  ul { position:absolute; left:0; right:0; margin:2px 0 0; padding:0; list-style:none; max-height:220px; overflow:auto;
+       background:#fff; color:#111; border-radius:6px; z-index:2; box-shadow:0 8px 20px #0006; }
+  li { padding:9px 12px; cursor:pointer; }
+  li.activo { background:#2563eb; color:#fff; }
+  li.vacio { color:#777; cursor:default; }
+  .submit { display:block; width:100%; margin-top:14px; padding:10px; font-size:1rem; border:0; border-radius:6px; background:var(--ok); color:#fff; cursor:pointer; }
+  .submit:disabled { opacity:.45; cursor:default; }
+
+  .aviso { margin-top:28px; padding-top:12px; border-top:1px solid var(--line); color:var(--mute); font-size:.75rem; }
+  .votos { margin-top:14px; text-align:left; }
+  .votos h2 { font-size:1.05rem; margin:0 0 8px; text-align:center; }
+  .voto-fila { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:8px 10px; margin-top:6px;
+               background:var(--card); border-radius:6px; font-size:.85rem; }
+  .voto-fecha { color:var(--mute); margin-right:4px; white-space:nowrap; }
+  .voto-res { color:var(--mute); font-size:.78rem; }
+  .voto-tag { flex:none; min-width:92px; text-align:center; padding:3px 8px; border-radius:5px; font-weight:700; font-size:.78rem; color:#fff; }
+  .voto-tag.a { background:#059669; } .voto-tag.n { background:#e11d48; } .voto-tag.b { background:#d97706; }
+  .voto-tag.x { background:#64748b; } .voto-tag.p { background:#7c3aed; } .voto-tag.q { background:#334155; }
+
+  .intentos { margin:2px 0 0; padding:0; list-style:none; position:static; box-shadow:none; background:none; max-height:none; }
+  .intentos li { cursor:default; margin-top:6px; padding:8px 14px; border:1px solid var(--line); border-radius:6px; color:var(--ink);
+                 background:transparent; text-align:left; font-size:1.1rem; }
+  .intentos li.ok { border-color:var(--ok); }
+
+  .res { margin-top:14px; padding:14px; border-radius:8px; background:var(--card); }
+  .res b { font-size:1.15rem; }
+  .res .info { color:var(--mute); font-size:.9rem; margin:6px 0 10px; }
+  .res a { color:#7dd3fc; }
+  .res .otra { display:inline-block; margin-top:6px; padding:9px 20px; border:0; border-radius:6px; background:#2563eb; color:#fff; font-size:1rem; cursor:pointer; }
+  .res .proximo { margin-top:6px; color:var(--mute); }
+  .res .proximo b { color:var(--ink); font-variant-numeric:tabular-nums; }
+
+  .nav { display:flex; gap:8px; justify-content:center; margin-top:14px; }
+  .btn-dia { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:6px; padding:6px 12px; font-size:.9rem; cursor:pointer; }
+  .panel { background:var(--card); border-radius:8px; padding:12px; margin-top:10px; }
+  .vacio-dias { margin:0 0 8px; color:var(--mute); font-size:.9rem; }
+  .dias { display:grid; grid-template-columns:repeat(auto-fill, minmax(78px, 1fr)); gap:8px; max-height:260px; overflow:auto; }
+  .dia-btn { display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px; border:2px solid var(--line); border-radius:6px;
+             background:transparent; color:var(--ink); cursor:pointer; font-size:.85rem; }
+  .dia-btn small { color:var(--mute); font-size:.72rem; }
+  .dia-btn.ganado { border-color:var(--ok); } .dia-btn.perdido { border-color:var(--bad); } .dia-btn.curso { border-color:#d97706; }
+  .dia-btn.actual { background:#ffffff1a; }
+  main { position:relative; }
+  ul.arriba { top:auto; bottom:100%; margin:0 0 2px; } /* la lista se abre hacia arriba si abajo no hay lugar (teclado del celular) */
+  .ayuda-btn { position:absolute; top:6px; right:0; width:32px; height:32px; border-radius:50%; border:1px solid var(--line);
+               background:var(--card); color:var(--ink); font-size:1rem; font-weight:700; cursor:pointer; }
+  .modal { position:fixed; inset:0; background:#000b; display:flex; align-items:center; justify-content:center; padding:16px; z-index:20; }
+  .modal-card { background:var(--card); border-radius:12px; padding:20px; max-width:420px; width:100%; max-height:92vh; overflow:auto; text-align:left; }
+  .modal-card h2 { margin:0 0 10px; font-size:1.3rem; text-align:center; }
+  .modal-card ul { position:static; max-height:none; background:none; color:var(--ink); box-shadow:none; padding-left:20px; margin:0 0 14px; list-style:disc; }
+  .modal-card li { padding:4px 0; cursor:default; }
+  .modal-card button { display:block; margin:0 auto; padding:10px 24px; border:0; border-radius:6px; background:#2563eb; color:#fff; font-size:1rem; cursor:pointer; }
+  .res .compartir { display:inline-block; margin:8px 6px 0 0; padding:9px 18px; border:0; border-radius:6px; background:var(--ok); color:#fff; font-size:1rem; cursor:pointer; }
+  .res .compartir.x { background:#000; border:1px solid #555; }
+  .res .compartir svg { vertical-align:-1px; }
+  .res .copiado { color:#34d399; font-size:.85rem; margin-left:4px; }
+  .aviso p { margin:0 0 6px; }
+  .aviso a { color:#7dd3fc; }
+</style>
+</head>
+<body>
+<div id="app">
+  <main v-if="actual">
+    <button class="ayuda-btn" @click="ayuda = true" title="Cómo se juega" aria-label="Cómo se juega">?</button>
+    <h1>Dipumón</h1>
+    <div class="sub">¿Quién es este diputado?</div>
+    <div class="score">Día #{{ dia }} · {{ fechaDia }}<span v-if="dia !== hoyN"> (anterior)</span>
+      · Aciertos: {{ aciertos }} / {{ jugadas }}</div>
+
+    <div class="visor" :class="{ fin: terminado }">
+      <img :src="imagen" :class="{ borrosa: !terminado && blur > 0 && !siluetaFalla }"
+           :style="{ filter: terminado || siluetaFalla ? 'none' : 'blur(' + blur + 'px)' }"
+           @error="siluetaFalla = true" :alt="terminado ? actual.nombre : 'Diputado misterioso'">
+      <div class="pistas"><span v-for="p in pistasVisibles" :key="p">{{ p }}</span></div>
+    </div>
+
+    <div class="pasos">
+      <button v-for="n in PASOS" :key="n" class="paso" :class="{ vivo: n - 1 <= paso, actual: n - 1 === vista }"
+              @click="n - 1 <= paso && (vista = n - 1)">{{ n }}</button>
+      <button v-if="!terminado" class="skip" @click="saltar">Saltear ⏭</button>
+    </div>
+    <div class="estado" v-if="!terminado">{{ paso === PASOS - 1 ? '¡Último intento!' : 'Intento ' + (paso + 1) + ' de ' + PASOS }}</div>
+
+    <template v-if="!terminado">
+      <div class="combo">
+        <input ref="entrada" v-model="busqueda" @focus="abrirLista" @input="seleccion = null; idx = 0; abrirLista()"
+               @keydown.down.prevent="idx = Math.min(idx + 1, filtrados.length - 1)"
+               @keydown.up.prevent="idx = Math.max(idx - 1, 0)"
+               @keydown.enter.prevent="abierto ? elegir(filtrados[idx]) : enviar()"
+               @keydown.esc="abierto = false" @blur="abierto = false"
+               placeholder="Buscá un diputado…" autocomplete="off">
+        <ul v-if="abierto" :class="{ arriba: listaArriba }" :style="{ maxHeight: listaAlto + 'px' }">
+          <li v-for="(d, i) in filtrados" :key="d.id" :class="{ activo: i === idx }"
+              @mousedown.prevent="elegir(d)" @mousemove="idx = i">{{ d.nombre }}</li>
+          <li v-if="!filtrados.length" class="vacio">Sin resultados</li>
+        </ul>
+      </div>
+      <button class="submit" :disabled="!seleccion" @click="enviar">Enviar</button>
+    </template>
+
+    <div v-else class="res">
+      <b>{{ ganado ? '🎉 ¡Éxito! Es ' + actual.nombre : '😢 Era ' + actual.nombre }}</b>
+      <div class="info">{{ actual.bloque }} · {{ actual.distrito }}<br>
+        <span v-if="actual.profesion">{{ actual.profesion }} · </span>Mandato {{ actual.mandato }}
+        · <a :href="actual.url" target="_blank" rel="noopener">Ver ficha</a></div>
+      <div class="proximo" v-if="dia === hoyN">Próximo diputado en <b>{{ cuentaRegresiva }}</b></div>
+      <button class="otra" v-else @click="cargarDia(hoyN)">Ir al diputado de hoy</button>
+      <div>
+        <button class="compartir" @click="compartir">📋 Compartir resultado</button>
+        <button class="compartir x" @click="compartirX"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg> Compartir en X</button><span class="copiado" v-if="copiado">¡Copiado!</span>
+      </div>
+    </div>
+
+    <div class="nav">
+      <button class="btn-dia" @click="panel = !panel">📅 Días anteriores</button>
+      <button class="btn-dia" v-if="dia !== hoyN" @click="cargarDia(hoyN)">Ir a hoy</button>
+    </div>
+    <div class="panel" v-if="panel">
+      <p v-if="hoyN === 1" class="vacio-dias">Todavía no hay días anteriores: mañana vas a poder volver a hoy.</p>
+      <div class="dias">
+        <button v-for="n in hoyN" :key="n" class="dia-btn" :class="[estadoDia(n), { actual: n === dia }]"
+                :title="fechaDe(n)" @click="cargarDia(n)">
+          <b>#{{ n }}</b><small>{{ fechaCorta(n) }}</small><span>{{ iconoDia(n) }}</span>
+        </button>
+      </div>
+    </div>
+
+    <section v-if="terminado" class="votos">
+      <h2>Cómo votó {{ actual.nombre }}</h2>
+      <div class="voto-fila" v-for="v in votosRelevantes" :key="v.id">
+        <div class="voto-info"><span class="voto-fecha">{{ v.fecha }}</span> {{ v.titulo }}
+          <span class="voto-res" :class="v.resultado">· {{ v.resultado === 'afirmativo' ? 'aprobada' : 'rechazada' }}</span></div>
+        <span class="voto-tag" :class="v.cod === '?' ? 'q' : v.cod">{{ NOMBRE_VOTO[v.cod] }}</span>
+      </div>
+    </section>
+
+    <ul class="intentos">
+      <li v-for="(g, i) in intentos" :key="i" :class="{ ok: g.ok }">{{ g.ok ? '✅' : g.salto ? '⏭' : '❌' }} {{ g.texto }}</li>
+    </ul>
+
+    <footer class="aviso">
+      <p>Este juego guarda tu progreso en cookies o almacenamiento local de tu navegador. No recopila datos personales ni usa servidor.</p>
+      <p>Fuente: fotos y datos de los diputados de la <a href="https://www.hcdn.gob.ar/diputados/" target="_blank" rel="noopener">Honorable Cámara de Diputados de la Nación</a>;
+        votaciones de <a href="https://votaciones.hcdn.gob.ar/" target="_blank" rel="noopener">votaciones.hcdn.gob.ar</a> a través de
+        <a href="https://diputados.argentinadatos.com/" target="_blank" rel="noopener">argentinadatos.com</a>. Proyecto independiente, sin relación oficial con la HCDN.</p>
+    </footer>
+
+    <div class="modal" v-if="ayuda" @click.self="cerrarAyuda" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <h2>Cómo se juega</h2>
+        <ul>
+          <li>Cada día hay un <b>diputado misterioso</b>. Tenés <b>6 intentos</b> para adivinar quién es.</li>
+          <li>Al principio ves solo su <b>silueta</b>. Con cada intento fallido (o salteado) se aclara la foto y aparece una <b>pista</b> nueva.</li>
+          <li>Buscá el nombre en la lista y tocá <b>Enviar</b>. Si no tenés idea, tocá <b>Saltear</b> para ver más pistas.</li>
+          <li>Al terminar, ganes o pierdas, ves <b>cómo votó</b> ese diputado en proyectos importantes.</li>
+          <li>Hay un diputado nuevo por día. En <b>Días anteriores</b> podés jugar los que te perdiste.</li>
+        </ul>
+        <button @click="cerrarAyuda">¡A jugar!</button>
+      </div>
+    </div>
+  </main>
+  <main v-else><p>Cargando…</p></main>
+</div>
+
+<script src="vue.global.prod.js"></script>
+<script src="diputados.js"></script>
+<script src="dias.js"></script>
+<script src="votaciones.js"></script>
+<script src="siluetas.js"></script>
+<script>
+const { createApp } = Vue;
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const PASOS = 6;
+const NOMBRE_VOTO = { a: 'A FAVOR', n: 'EN CONTRA', b: 'ABSTENCIÓN', x: 'AUSENTE', p: 'PRESIDIÓ', '?': 'NO ERA DIPUTADO' };
+// desenfoque de la foto en cada paso (paso 1 = solo silueta)
+const BLUR = [null, 22, 15, 9, 5, 0];
+
+function edad(fecha) { // "dd/mm/aaaa"
+  const [d, m, a] = fecha.split('/').map(Number);
+  const hoy = new Date();
+  return hoy.getFullYear() - a - (hoy < new Date(hoy.getFullYear(), m - 1, d) ? 1 : 0);
+}
+
+// ---- Juego diario ----
+// El día #1 es EPOCH; cada día siguiente toca el próximo diputado de DIAS (orden fijo, calculado en build.mjs).
+// Fechas en hora local del navegador.
+const EPOCH = '2026-10-12';
+// Dirección pública de la página del juego (la que se comparte). Si queda vacía se usa la del sitio donde corre;
+// al publicarlo en itch.io (iframe) conviene completarla, p. ej. 'https://tuusuario.itch.io/dipumon'.
+const URL_PUBLICA = '';
+const DIA_MS = 86400000;
+const [EY, EM, ED] = EPOCH.split('-').map(Number);
+const utc = (y, m, d) => Date.UTC(y, m - 1, d);
+const numeroDeDia = (fecha) => Math.max(1, Math.floor((utc(fecha.getFullYear(), fecha.getMonth() + 1, fecha.getDate()) - utc(EY, EM, ED)) / DIA_MS) + 1);
+const fechaDeDia = (n) => new Date(utc(EY, EM, ED) + (n - 1) * DIA_MS);
+const dd = (x) => String(x).padStart(2, '0');
+const fmtFecha = (n, corta) => { const f = fechaDeDia(n); return `${dd(f.getUTCDate())}/${dd(f.getUTCMonth() + 1)}` + (corta ? '' : '/' + f.getUTCFullYear()); };
+
+// Los datos de cada día (quién es, su foto, sus pistas) viajan cifrados en dias.js, ya en el orden del juego.
+// El cifrado es un XOR con un flujo pseudoaleatorio sembrado con el número de día (misma clave que build.mjs).
+// No es seguridad real (el método y la clave están a la vista): solo evita que el nombre aparezca como texto.
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
+function descifrar(b64, k) {
+  const flujo = mulberry32(fnv('dipumon-sal-v1|' + k));
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).map((b) => b ^ Math.floor(flujo() * 256));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+const cacheDia = new Map();
+function diputadoDe(n) { // el día 258 vuelve a empezar con el primero
+  const i = (n - 1) % window.DIAS.length;
+  if (!cacheDia.has(i)) cacheDia.set(i, descifrar(window.DIAS[i], i + 1));
+  return cacheDia.get(i);
+}
+
+// Progreso de cada día: una cookie del navegador por día (nada va a ningún servidor).
+//   dipumon_d<N> = "<paso>:<g|p|vacío>:<id>.<id>.~..."   (g = ganado, p = perdido, ~ = intento salteado)
+// Si el navegador no deja usar cookies (p. ej. al abrir el archivo con file://), cae a localStorage.
+const COOKIE_DIAS = 60 * 60 * 24 * 730; // 2 años
+const claveDia = (n) => `dipumon_d${n}`;
+const getCookie = (k) => document.cookie.split('; ').find((c) => c.startsWith(k + '='))?.slice(k.length + 1) ?? null;
+const serializar = (s) => `${s.paso}:${s.ganado ? 'g' : s.perdido ? 'p' : ''}:${s.intentos.map((g) => (g.salto ? '~' : g.id)).join('.')}`;
+function deserializar(n, txt) {
+  const m = /^(\d):([gp]?):([a-z0-9.~]*)$/.exec(txt || '');
+  if (!m) return null;
+  const meta = diputadoDe(n), porId = new Map(window.DIPUTADOS.map((d) => [d.id, d]));
+  const intentos = m[3] ? m[3].split('.').map((id, i) => id === '~'
+    ? { id: 'skip' + i, texto: 'Salteado', salto: true }
+    : { id, texto: porId.get(id)?.nombre ?? id, ok: id === meta.id }) : [];
+  return { paso: +m[1], ganado: m[2] === 'g', perdido: m[2] === 'p', intentos };
+}
+function leerDia(n) {
+  let txt = null;
+  try { txt = getCookie(claveDia(n)) ?? localStorage.getItem(claveDia(n)); } catch {}
+  return deserializar(n, txt);
+}
+function guardarDia(n, s) {
+  const v = serializar(s), k = claveDia(n);
+  try { document.cookie = `${k}=${v}; max-age=${COOKIE_DIAS}; path=/; SameSite=Lax`; } catch {}
+  if (getCookie(k) !== v) { try { localStorage.setItem(k, v); } catch {} } // sin cookies: respaldo
+}
+const pad2 = (x) => String(x).padStart(2, '0');
+// banderas simples (p. ej. "ya vio la ayuda"): cookie, o localStorage si el navegador no deja usar cookies
+function leerFlag(k) { try { return getCookie(k) === '1' || localStorage.getItem(k) === '1'; } catch { return false; } }
+function guardarFlag(k) {
+  try { document.cookie = `${k}=1; max-age=${COOKIE_DIAS}; path=/; SameSite=Lax`; } catch {}
+  if (getCookie(k) !== '1') { try { localStorage.setItem(k, '1'); } catch {} }
+}
+
+createApp({
+  data: () => ({
+    PASOS, NOMBRE_VOTO, todos: window.DIPUTADOS, actual: null, busqueda: '', seleccion: null, abierto: false, idx: 0,
+    paso: 0, vista: 0, intentos: [], ganado: false, perdido: false, siluetaFalla: false,
+    ahora: Date.now(), dia: 1, panel: false, estados: {},
+    ayuda: false, copiado: false, listaArriba: false, listaAlto: 220,
+  }),
+  computed: {
+    hoyN() { return numeroDeDia(new Date(this.ahora)); },
+    fechaDia() { return fmtFecha(this.dia); },
+    aciertos() { return Object.values(this.estados).filter((s) => s.ganado).length; },
+    jugadas() { return Object.values(this.estados).filter((s) => s.ganado || s.perdido).length; },
+    cuentaRegresiva() {
+      const n = new Date(this.ahora), sig = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+      const s = Math.max(0, Math.floor((sig - n) / 1000));
+      return `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`;
+    },
+    terminado() { return this.ganado || this.perdido; },
+    // pistas acumuladas: la del paso N aparece desde el paso N
+    pistas() {
+      const d = this.actual;
+      return [
+        null,
+        'Profesión: ' + (d.profesion || 'no informada'),
+        'Edad: ' + edad(d.fechaNacimiento) + ' años',
+        'Inicio de mandato: ' + d.inicioMandato,
+        'Distrito: ' + d.distrito,
+        'Bloque: ' + d.bloque,
+      ];
+    },
+    pistasVisibles() {
+      const hasta = this.terminado ? PASOS - 1 : this.vista;
+      return this.pistas.slice(1, hasta + 1);
+    },
+    blur() { return BLUR[this.terminado ? PASOS - 1 : this.vista] ?? 0; },
+    imagen() {
+      const verFoto = this.terminado || this.vista > 0 || this.siluetaFalla;
+      const sil = (window.SILUETAS || {})[this.actual.silueta]; // silueta embebida en siluetas.js
+      return verFoto || !sil ? this.actual.foto : sil;
+    },
+    // voto del diputado en las votaciones de votaciones.js (solo las relevantes, de la más vieja a la más nueva)
+    votosRelevantes() {
+      const V = window.VOTACIONES;
+      const cadena = V.votos[this.actual.id] || '';
+      return V.actas.map((a, i) => ({ ...a, cod: cadena[i] || '?' }));
+    },
+    filtrados() {
+      const usados = new Set(this.intentos.map((g) => g.id));
+      const q = norm(this.busqueda).split(/\s+/).filter(Boolean);
+      return this.todos.filter((d) => !usados.has(d.id) && q.every((t) => norm(d.nombre).includes(t)));
+    },
+  },
+  created() {
+    for (let n = 1; n <= this.hoyN; n++) { const s = leerDia(n); if (s) this.estados[n] = s; }
+    this.cargarDia(this.hoyN);
+    if (!leerFlag('dipumon_ayuda')) this.ayuda = true; // primera visita: mostrar cómo se juega
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.ayuda) this.cerrarAyuda(); });
+    setInterval(() => { this.ahora = Date.now(); }, 1000);
+  },
+  methods: {
+    fechaDe(n) { return fmtFecha(n); },
+    fechaCorta(n) { return fmtFecha(n, true); },
+    estadoDia(n) { const s = this.estados[n]; return !s ? '' : s.ganado ? 'ganado' : s.perdido ? 'perdido' : s.intentos.length ? 'curso' : ''; },
+    iconoDia(n) { return { ganado: '✅', perdido: '❌', curso: '⏳' }[this.estadoDia(n)] || '·'; },
+    cerrarAyuda() { this.ayuda = false; guardarFlag('dipumon_ayuda'); },
+    // Abre la lista de sugerencias hacia abajo; si no hay lugar (típico con el teclado del celular), hacia arriba.
+    abrirLista() {
+      this.abierto = true;
+      this.$nextTick(() => {
+        const inp = this.$refs.entrada; if (!inp) return;
+        const r = inp.getBoundingClientRect(), vv = window.visualViewport;
+        const tope = vv ? vv.offsetTop : 0, alto = vv ? vv.height : window.innerHeight;
+        const abajo = tope + alto - r.bottom - 8, arriba = r.top - tope - 8;
+        this.listaArriba = abajo < 180 && arriba > abajo;
+        this.listaAlto = Math.max(110, Math.min(220, this.listaArriba ? arriba : abajo));
+      });
+    },
+    urlJuego() {
+      if (URL_PUBLICA) return URL_PUBLICA;
+      if (window.top !== window) return ''; // dentro de un iframe (p. ej. itch.io) la dirección real no es la de la página del juego
+      return /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';
+    },
+    textoResultado() {
+      const marcas = this.intentos.map((g) => (g.ok ? '🟩' : g.salto ? '⬜' : '🟥')).join('');
+      return `Dipumón #${this.dia} ${this.ganado ? this.intentos.length : 'X'}/${PASOS}\n${marcas}`;
+    },
+    textoCompartir() { const u = this.urlJuego(); return this.textoResultado() + (u ? '\n' + u : ''); },
+    // abre la ventana para publicar en X con el resultado ya escrito (la persona revisa y publica)
+    compartirX() {
+      const u = this.urlJuego();
+      const q = new URLSearchParams({ text: this.textoResultado() });
+      if (u) q.set('url', u);
+      window.open('https://x.com/intent/post?' + q.toString(), '_blank', 'noopener');
+    },
+    async compartir() {
+      const texto = this.textoCompartir();
+      try {
+        if (navigator.share && navigator.maxTouchPoints > 0) await navigator.share({ text: texto }); // celular: menú de compartir
+        else await navigator.clipboard.writeText(texto);
+        this.copiado = true; setTimeout(() => { this.copiado = false; }, 2500);
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // cerró el menú de compartir
+        prompt('Copiá tu resultado:', texto);
+      }
+    },
+    cargarDia(n) {
+      const s = this.estados[n];
+      this.dia = n; this.actual = diputadoDe(n); this.panel = false;
+      Object.assign(this, { busqueda: '', seleccion: null, abierto: false, idx: 0, siluetaFalla: false,
+        paso: s?.paso ?? 0, vista: s?.paso ?? 0, intentos: s?.intentos ?? [], ganado: !!s?.ganado, perdido: !!s?.perdido });
+    },
+    guardar() {
+      const s = { paso: this.paso, intentos: this.intentos, ganado: this.ganado, perdido: this.perdido };
+      this.estados[this.dia] = s; guardarDia(this.dia, s);
+    },
+    elegir(d) {
+      if (!d) return;
+      this.seleccion = d; this.busqueda = d.nombre; this.abierto = false;
+    },
+    avanzar() {
+      if (this.paso === PASOS - 1) this.perdido = true;
+      else this.vista = ++this.paso;
+    },
+    enviar() {
+      const d = this.seleccion;
+      if (!d || this.terminado) return;
+      const ok = d.id === this.actual.id;
+      this.intentos.push({ id: d.id, texto: d.nombre, ok });
+      this.busqueda = ''; this.seleccion = null; this.idx = 0;
+      if (ok) this.ganado = true; else this.avanzar();
+      this.guardar();
+    },
+    saltar() {
+      this.intentos.push({ id: 'skip' + this.paso, texto: 'Salteado', salto: true });
+      this.avanzar();
+      this.guardar();
+    },
+  },
+}).mount('#app');
+</script>
+</body>
+</html>

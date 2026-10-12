@@ -1,0 +1,29 @@
+# dependencias y perfil de Chrome usados para explorar/probar
+node_modules/
+votos/perfil/
+
+# datos intermedios y registros (se regeneran)
+votos_raw/
+crawl.log
+__pycache__/
+
+# paquete generado (python empaquetar.py)
+dipumon.zip
+
+# copias para alternar a mano la versión de prueba
+dist/final.html
+dist/prueba.html
+
+# scripts descartables de exploración y prueba
+votos/probar*.mjs
+votos/explorar*.mjs
+votos/analisis.mjs
+votos/crawlear.mjs
+votos/parchear_*.py
+votos/verificar_*.py
+
+# material de itch.io (portada, música) que no es parte del juego
+cover.png
+dipumon.jpg
+favicon.webp
+*.mp3
